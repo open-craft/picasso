@@ -67,11 +67,29 @@ def str_to_bool(value):
     return value.lower() == "true"
 
 
+class ConfigDumper(yaml.Dumper):
+    """YAML dumper that matches the output of `tutor config save` with the Aspects plugin enabled."""
+
+
+def represent_str(dumper: yaml.Dumper, data: str) -> yaml.ScalarNode:
+    """
+    Use the block style for the same strings as the Aspects plugin.
+
+    The plugin overrides the string representer globally, which affects how Tutor saves `config.yml`.
+    Using a different style here would reformat unrelated values on each image tag update.
+    """
+    style = "|" if len(data.splitlines()) > 1 or "'" in data else None
+    return dumper.represent_scalar("tag:yaml.org,2002:str", data, style=style)
+
+
+ConfigDumper.add_representer(str, represent_str)
+
+
 def write_config_file(config_file: str, config: dict):
     """Saves the modified configuration back to the file."""
     file_path = os.path.join(os.getcwd(), config_file)
     with open(file_path, "w", encoding="utf-8") as file:
-        yaml.dump(config, file, default_flow_style=False)
+        yaml.dump(config, file, Dumper=ConfigDumper, default_flow_style=False, allow_unicode=True)
 
 
 def generate_image_tag(current_image_name: str,  tutor_version: str, service: str, 
