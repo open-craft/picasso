@@ -165,9 +165,12 @@ jobs:
           RANDOM_SUFFIX_LENGTH: ${{ inputs.RANDOM_SUFFIX_LENGTH }}
         run: |
           REPO_NAME="${STRAIN_REPOSITORY##*/}"
+          # The command prints "tutor, version X.Y.Z".
+          TUTOR_VERSION="v$(tutor --version | awk '{print $NF}')"
           ENV_VARS=$(python $SCRIPT_PATH \
                       --config-file "$CONFIG_FILE" \
                       --service "$SERVICE" \
+                      --tutor-version "$TUTOR_VERSION" \
                       --image-tag-prefix "$IMAGE_TAG_PREFIX" \
                       --timestamp-format "$TIMESTAMP_FORMAT" \
                       --add-random-suffix-to-image-tag "$ADD_RANDOM_SUFFIX_TO_IMAGE_TAG" \

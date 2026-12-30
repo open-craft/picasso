@@ -20,6 +20,7 @@ Usage (in command line or GitHub Actions):
     python update_image_tag.py \
         --config-file strains/example/config.yml \
         --service openedx \
+        --tutor-version v19.0.3 \
         --image-tag-prefix olive \
         --timestamp-format "%Y%m%d-%H%M" \
         --add-random-suffix-to-image-tag true
@@ -27,6 +28,7 @@ Usage (in command line or GitHub Actions):
 Arguments:
 - --config-file: Path to the `config.yml` file to read/update.
 - --service: Service key mapped to a Docker image name (e.g., openedx, mfe).
+- --tutor-version: Tutor version to include in the tag (required unless --save-config is enabled).
 - --image-tag-prefix: Prefix for the image tag, typically the Open edX release name.
 - --timestamp-format: Format of the timestamp to use in the tag.
 - --add-random-suffix-to-image-tag: Whether to append a random string to the tag.
@@ -80,6 +82,7 @@ def generate_image_tag(current_image_name: str,  tutor_version: str, service: st
 
     Args:
         current_image_name (str): The original image name with tag.
+        tutor_version (str): The Tutor version to include in the tag.
         service (str): The name of the service (not used directly here but passed through).
         image_tag_prefix (str): Prefix for the generated tag (usually the Open edX release name).
         timestamp_format (str): Format string for the timestamp (used by strftime).
@@ -125,6 +128,11 @@ def parse_args():
         help="Service for which the image is built.",
     )
     parser.add_argument(
+        "--tutor-version",
+        default=None,
+        help="Tutor version to include in the image tag (e.g., 'v19.0.3'). Required unless --save-config is true.",
+    )
+    parser.add_argument(
         "--image-tag-prefix",
         default="openedx",
         help="Prefix to prepend to the image tag. Typically the Open edX release name (e.g., 'olive').",
@@ -163,7 +171,8 @@ def parse_args():
 
 def main(config_file: str = "config.yml", service: str = "openedx", image_tag_prefix: str = "",
          timestamp_format: str = "%Y%m%d-%H%M", add_random_suffix_to_image_tag: bool = False,
-         random_suffix_length: int = 4, save_config: bool = False, image_tag: str = None) -> None:
+         random_suffix_length: int = 4, save_config: bool = False, image_tag: str = None,
+         tutor_version: str = None) -> None:
     """
     Load configuration, generate a dynamic image tag, and print or update config.
 
@@ -176,6 +185,7 @@ def main(config_file: str = "config.yml", service: str = "openedx", image_tag_pr
         random_suffix_length (int): Specifies the number of random characters to append as a random suffix
         save_config (bool): If True, the image name will be saved directly to config.yml.
         image_tag (str): The image name to save (used only if save_config is True).
+        tutor_version (str): Tutor version to use in the image tag (required if save_config is False).
     """
     tutor_config = load_config(config_file)
     target_key = service_tag_map.get(service, f"{service.upper().replace('-','_')}_DOCKER_IMAGE")
@@ -193,9 +203,12 @@ def main(config_file: str = "config.yml", service: str = "openedx", image_tag_pr
         tutor_config[target_key] = image_tag
         write_config_file(config_file, tutor_config)
     else:
+        if not tutor_version:
+            sys.exit("ERROR: --tutor-version must be provided when --save-config is false")
+
         dynamic_image_tag = generate_image_tag(
             current_image_name=tutor_config[target_key],
-            tutor_version=tutor_config["TUTOR_VERSION"],
+            tutor_version=tutor_version,
             service=service,
             image_tag_prefix=image_tag_prefix,
             timestamp_format=timestamp_format,
